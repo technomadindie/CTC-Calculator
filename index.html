@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Package calculator</title>
+<meta name="claude:search" content="A salary package calculator that projects total yearly pay from base salary, annual hike, yearly bonus, stock grants, short-vesting special grants and one-time bonuses. Each grant has its own year, value and vesting split such as 25/25/25/25, 40/30/20/10 or 50/50. See a year-by-year table and stacked bar chart in lakh and crore. Also known as a CTC calculator, RSU vesting calculator or total compensation projector.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF2F6; --surface:#FFFFFF; --ink:#18212C; --muted:#5B6878; --line:#D3DBE4;
+  --base:#2C5A88; --stock:#D99A00; --special:#8A5AB0; --onetime:#2E8B72;
+  --stock-soft:#FBEFCF; --special-soft:#EFE5F7; --onetime-soft:#DDF1EB; --warn:#B4371F; --focus:#2C5A88;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11161D; --surface:#1A222C; --ink:#E5EAF0; --muted:#97A3B2; --line:#2C3743;
+    --base:#6EA2D6; --stock:#F0BB36; --special:#B98DDB; --onetime:#5CC3A6;
+    --stock-soft:#3A3018; --special-soft:#32283D; --onetime-soft:#1D3530; --warn:#F08B6E; --focus:#6EA2D6;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11161D; --surface:#1A222C; --ink:#E5EAF0; --muted:#97A3B2; --line:#2C3743;
+  --base:#6EA2D6; --stock:#F0BB36; --special:#B98DDB; --onetime:#5CC3A6;
+  --stock-soft:#3A3018; --special-soft:#32283D; --onetime-soft:#1D3530; --warn:#F08B6E; --focus:#6EA2D6;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:"Bricolage Grotesque",Figtree,system-ui,sans-serif;font-weight:700;margin:0;letter-spacing:-0.01em}
+.wrap{max-width:1220px;margin:0 auto;padding:28px 20px 56px}
+header{margin-bottom:24px;max-width:62ch}
+header h1{font-size:clamp(28px,4vw,40px);line-height:1.1}
+header p{color:var(--muted);margin:8px 0 0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+.inputs{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.panel > .row, #hikeMode, #manualMode{max-width:760px}
+.inputs .panel + .panel{margin-top:0}
+.inputs-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.inputs-head .actions{display:flex;align-items:center;gap:12px}
+.reset{border:1px solid var(--line);background:transparent;color:var(--warn);border-radius:8px;padding:8px 14px;font-weight:600}
+.reset:hover{border-color:var(--warn)}
+.confirm{border:1px solid var(--warn);border-radius:12px;padding:16px;background:var(--surface)}
+.confirm p{margin:0 0 4px;font-weight:600}
+.confirm .hint{margin:0 0 12px}
+.confirm .btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;padding:8px 14px;font-weight:600}
+.btn:hover{border-color:var(--ink)}
+.btn.danger{background:var(--warn);border-color:var(--warn);color:var(--surface)}
+.mini{width:26px;height:26px;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:6px;line-height:1;padding:0;margin-right:8px;font-size:17px;vertical-align:middle}
+.mini:hover{color:var(--ink);border-color:var(--ink)}
+.inputs-title{grid-column:1/-1;font-size:24px;margin:4px 0 -4px}
+.edit-link{display:inline-block;margin-top:6px;color:var(--base);font-weight:600;font-size:14.5px;text-decoration:none;border-bottom:1px solid currentColor}
+.edit-link:hover{border-bottom-width:2px}
+section.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
+.panel + .panel{margin-top:16px}
+.panel h2{font-size:19px;margin-bottom:4px}
+.panel .lede{color:var(--muted);font-size:14px;margin:0 0 14px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row.three{grid-template-columns:1fr 1fr 1fr}
+label{display:block;font-size:13.5px;font-weight:600;color:var(--muted);margin-bottom:5px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-variant-numeric:tabular-nums}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.unit{position:relative}
+.unit input{padding-right:34px}
+.unit span{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13.5px;pointer-events:none}
+.hint{font-size:13px;color:var(--muted);margin-top:4px}
+#grants,#onetimes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;align-items:start}
+.item{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:14px}
+.item.regular{border-left-color:var(--stock)}
+.item.special{border-left-color:var(--special)}
+.item.onetime{border-left-color:var(--onetime)}
+.item .seg{margin-bottom:10px}
+.item-head{display:flex;gap:10px;align-items:end;margin-bottom:12px}
+.item-head > div{flex:1}
+.field{margin-bottom:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:12px}
+.seg button{border:0;background:transparent;color:var(--muted);padding:6px 12px;font-size:13.5px;font-weight:600}
+.seg button[aria-pressed="true"]{color:var(--ink)}
+.seg button[data-type="regular"][aria-pressed="true"]{background:var(--stock-soft)}
+.seg button[data-type="special"][aria-pressed="true"]{background:var(--special-soft)}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:inherit;cursor:pointer}
+.chip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:3px 10px;font-size:13px}
+.chip:hover{border-color:var(--stock);background:var(--stock-soft)}
+.special .chip:hover{border-color:var(--special);background:var(--special-soft)}
+.remove{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:8px;padding:9px 12px;font-size:14px}
+.remove:hover{color:var(--warn);border-color:var(--warn)}
+.adds{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.add{flex:0 1 240px;border:1px dashed var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:11px;font-weight:600}
+.add.regular:hover{border-color:var(--stock);background:var(--stock-soft)}
+.add.special:hover{border-color:var(--special);background:var(--special-soft)}
+.add.onetime:hover{border-color:var(--onetime);background:var(--onetime-soft)}
+.warn{color:var(--warn);font-size:13px;margin-top:4px}
+.empty{color:var(--muted);font-size:14px;margin:0;grid-column:1/-1}
+.results{order:-1}
+.results h2{font-family:Figtree,sans-serif;font-weight:600;font-size:15px;color:var(--muted);margin-bottom:6px}
+.headline{display:flex;flex-wrap:wrap;gap:28px;align-items:baseline;margin-bottom:6px}
+.big{font-family:"Bricolage Grotesque",Figtree,sans-serif;font-weight:700;font-size:clamp(36px,6vw,56px);line-height:1;font-variant-numeric:tabular-nums}
+.mid{font-size:clamp(24px,3.4vw,32px)}
+.sub{color:var(--muted);font-size:14.5px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--muted);margin:18px 0 6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.chart{width:100%;overflow-x:auto}
+.chart svg{display:block;width:100%;min-width:420px;height:auto}
+.chart text{font-family:Figtree,system-ui,sans-serif;fill:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.chart text.total{fill:var(--ink);font-weight:600}
+.chart text.yoy{font-weight:600}
+.chart text.yoy.up{fill:var(--base)}
+.chart text.yoy.down{fill:var(--warn)}
+.table-wrap{overflow-x:auto;margin-top:18px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14.5px}
+th,td{padding:9px 7px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--muted);font-weight:600}
+td.total{font-weight:600}
+tr.detail td{font-size:13px;color:var(--muted);border-bottom:0;padding-top:2px;padding-bottom:2px}
+tfoot td{font-weight:600;border-bottom:0}
+.up{color:var(--base)} .down{color:var(--warn)}
+.note{font-size:13.5px;color:var(--muted);margin-top:12px;max-width:70ch}
+details{margin-top:14px;font-size:14px;color:var(--muted)}
+details summary{cursor:pointer;color:var(--ink);font-weight:600}
+details p{margin:8px 0 0;max-width:70ch}
+.seg button[data-mode][aria-pressed="true"]{background:var(--bg)}
+table.entry td{padding:5px 4px}
+table.entry td:first-child{padding-left:0}
+table.entry input{padding:7px 8px;min-width:96px}
+table.entry .unit input{padding-right:26px}
+@media (prefers-reduced-motion:no-preference){.chart rect{transition:height .25s ease,y .25s ease}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>What’s my package over the next few years?</h1>
+    <p>Enter your base, hike, stock grants and any one-time bonuses. Stock is counted at grant value, so the numbers assume the share price stays flat.</p>
+  </header>
+
+  <div class="grid">
+    <div class="inputs" id="your-numbers">
+      <div class="inputs-head">
+        <h2 class="inputs-title" style="margin:0">Your numbers</h2>
+        <div class="actions">
+          <span id="resetStatus" class="hint" style="margin:0" aria-live="polite"></span>
+          <button class="reset" id="resetBtn" type="button" aria-expanded="false" aria-controls="resetConfirm">Reset all data</button>
+        </div>
+      </div>
+      <div class="confirm" id="resetConfirm" role="alertdialog" aria-labelledby="resetQ" hidden>
+        <p id="resetQ">Are you sure you want to reset all your numbers?</p>
+        <p class="hint">This replaces everything you’ve entered and can’t be undone.</p>
+        <div class="btns">
+          <button class="btn danger" id="resetOriginal" type="button">Restore sample numbers</button>
+          <button class="btn danger" id="resetBlank" type="button">Clear everything</button>
+          <button class="btn" id="resetCancel" type="button">Cancel</button>
+        </div>
+      </div>
+      <section class="panel" aria-labelledby="base-h">
+        <h2 id="base-h">Base salary and bonus</h2>
+        <p class="lede">Grow your pay by a hike %, or type in each year’s numbers and see the hike worked out for you.</p>
+        <div class="seg" role="group" aria-label="How to enter base salary">
+          <button type="button" data-mode="hike">Grow by hike %</button>
+          <button type="button" data-mode="manual">Enter each year</button>
+        </div>
+        <div class="row">
+          <div>
+            <label for="startYear">Start year</label>
+            <input id="startYear" type="number" inputmode="numeric" step="1">
+          </div>
+          <div>
+            <label for="years">Years to show</label>
+            <input id="years" type="number" inputmode="numeric" min="1" max="10" step="1">
+          </div>
+        </div>
+        <div id="hikeMode" style="margin-top:12px">
+          <div class="row three">
+            <div>
+              <label for="base">Base</label>
+              <div class="unit"><input id="base" type="number" inputmode="decimal" step="0.01" min="0"><span>L</span></div>
+            </div>
+            <div>
+              <label for="hike">Hike per year</label>
+              <div class="unit"><input id="hike" type="number" inputmode="decimal" step="0.5"><span>%</span></div>
+            </div>
+            <div>
+              <label for="bonus">Yearly bonus</label>
+              <div class="unit"><input id="bonus" type="number" inputmode="decimal" step="0.5" min="0"><span>%</span></div>
+            </div>
+          </div>
+          <div class="hint">Yearly bonus is a % of that year’s base. Leave 0 if none.</div>
+        </div>
+        <div id="manualMode" hidden style="margin-top:12px">
+          <div class="table-wrap" style="margin-top:0">
+            <table class="entry">
+              <thead><tr><th>Year</th><th>Base</th><th>Hike</th><th>Yearly bonus</th><th>Bonus hike</th></tr></thead>
+              <tbody id="manualBody"></tbody>
+            </table>
+          </div>
+          <div class="hint">Leave a box empty to keep last year’s amount. Tap − next to a year to reset it to the value worked out from <span id="autoBasis"></span> (you can change these under “Grow by hike %”).</div>
+          <div class="hint" id="manualSummary" style="color:var(--ink);font-weight:600"></div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="grants-h">
+        <h2 id="grants-h">Stock grants</h2>
+        <p class="lede">Regular grants usually vest over 4 years. Special grants are one-offs that vest faster, often over 1–2 years.</p>
+        <div id="grants"></div>
+        <div class="adds">
+          <button class="add regular" id="addRegular" type="button">Add regular grant</button>
+          <button class="add special" id="addSpecial" type="button">Add special grant</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="ot-h">
+        <h2 id="ot-h">One-time bonuses</h2>
+        <p class="lede">Joining bonus, retention bonus, relocation or anything paid once.</p>
+        <div id="onetimes"></div>
+        <div class="adds">
+          <button class="add onetime" id="addOnetime" type="button">Add one-time bonus</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel results" aria-labelledby="res-h" aria-live="polite">
+      <h2 id="res-h">Total package</h2>
+      <div class="headline">
+        <div>
+          <div class="big" id="grand">₹0</div>
+          <div class="sub" id="grandSub"></div>
+        </div>
+        <div>
+          <div class="big mid" id="avg">₹0</div>
+          <div class="sub">average per year</div>
+        </div>
+        <div>
+          <div class="big mid" id="avgRec">₹0</div>
+          <div class="sub">per year without one-offs</div>
+        </div>
+      </div>
+      <a class="edit-link" href="#your-numbers">Edit your numbers</a>
+      <div class="legend">
+        <span><i style="background:var(--base)"></i>Base + yearly bonus</span>
+        <span><i style="background:var(--stock)"></i>Regular stock</span>
+        <span><i style="background:var(--special)"></i>Special grants</span>
+        <span><i style="background:var(--onetime)"></i>One-time bonus</span>
+      </div>
+      <div class="chart" id="chart"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Year</th><th>Base</th><th>Base hike</th><th>Yearly bonus</th><th>Regular stock</th><th>Special grants</th><th>One-time</th><th>Total</th><th>vs last year</th></tr></thead>
+          <tbody id="tbody"></tbody>
+          <tfoot id="tfoot"></tfoot>
+        </table>
+      </div>
+      <p class="note">“Per year without one-offs” leaves out special grants and one-time bonuses, so you can see the pay you can count on every year.</p>
+      <details>
+        <summary>How this is worked out</summary>
+        <p>With “Grow by hike %”, base grows by the hike % every year from the start year, and the yearly bonus is a % of that year’s base. With “Enter each year”, you type each year’s base and bonus and the hike % is worked out from them.</p><p> Each grant’s value is split across years by its vesting percentages, starting in the year you choose. One-time bonuses count only in the year they’re paid. Only amounts that fall inside the years shown are counted. Everything is pre-tax, in lakh (L) and crore (Cr).</p>
+      </details>
+    </section>
+  </div>
+</div>
+
+<template id="grantTpl">
+  <div class="item">
+    <div class="seg" role="group" aria-label="Grant type">
+      <button type="button" data-type="regular">Regular</button>
+      <button type="button" data-type="special">Special</button>
+    </div>
+    <div class="item-head">
+      <div>
+        <label>Grant name</label>
+        <input data-k="name" type="text">
+      </div>
+      <button class="remove" type="button" data-act="remove" aria-label="Remove this grant">Remove</button>
+    </div>
+    <div class="row field">
+      <div>
+        <label>Total value</label>
+        <div class="unit"><input data-k="value" type="number" inputmode="decimal" step="0.01" min="0"><span>L</span></div>
+      </div>
+      <div>
+        <label>First vest in</label>
+        <input data-k="start" type="number" inputmode="numeric" step="1">
+      </div>
+    </div>
+    <div class="field" style="margin-bottom:0">
+      <label>Vesting split (% that vests each year)</label>
+      <input data-k="split" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="25, 25, 25, 25">
+      <div class="hint">One number per year, starting in the “First vest in” year, separated by commas. They must add up to 100. Decimals are fine, and a 0 means nothing vests that year. For example, 25, 25, 25, 25 is 4 equal years, and 0, 50, 50 skips the first year.</div>
+      <div class="presets" data-presets></div>
+      <div class="hint" data-k="splitInfo"></div>
+    </div>
+  </div>
+</template>
+
+<template id="otTpl">
+  <div class="item onetime">
+    <div class="item-head">
+      <div>
+        <label>Bonus name</label>
+        <input data-k="name" type="text">
+      </div>
+      <button class="remove" type="button" data-act="remove" aria-label="Remove this bonus">Remove</button>
+    </div>
+    <div class="row">
+      <div>
+        <label>Amount</label>
+        <div class="unit"><input data-k="amount" type="number" inputmode="decimal" step="0.01" min="0"><span>L</span></div>
+      </div>
+      <div>
+        <label>Paid in</label>
+        <input data-k="year" type="number" inputmode="numeric" step="1">
+      </div>
+    </div>
+    <div class="hint" data-k="otInfo"></div>
+  </div>
+</template>
+
+<script>
+(function(){
+  var KEY = 'pkgcalc-public-v1';
+  var thisYear = new Date().getFullYear();
+  var PRESETS = {
+    regular: [['25,25,25,25','25 / 25 / 25 / 25'],['40,30,20,10','40 / 30 / 20 / 10'],['10,20,30,40','10 / 20 / 30 / 40'],['5,15,40,40','5 / 15 / 40 / 40'],['33.33,33.33,33.34','3 years equal']],
+    special: [['100','1 year'],['50,50','2 years equal'],['60,40','60 / 40'],['33.33,33.33,33.34','3 years equal']]
+  };
+  var defaults = {
+    startYear: thisYear, base: 20, hike: 10, years: 4, bonus: 0,
+    baseMode: 'hike',
+    manual: {},
+    grants: [
+      {type:'regular', name:'Joining grant', value:16, start:thisYear, split:'25, 25, 25, 25'},
+      {type:'regular', name:'Yearly refresh', value:8, start:thisYear + 1, split:'25, 25, 25, 25'},
+      {type:'special', name:'Special grant', value:3, start:thisYear + 1, split:'50, 50'}
+    ],
+    onetimes: [
+      {name:'Joining bonus', amount:2, year:thisYear}
+    ]
+  };
+  try { ['pkgcalc-v1','pkgcalc-v2','pkgcalc-v3'].forEach(function(k){ localStorage.removeItem(k); }); } catch(e){}
+  var state;
+  try { var raw = localStorage.getItem(KEY); state = raw ? JSON.parse(raw) : null; } catch(e){ state = null; }
+  if (!state || !Array.isArray(state.grants)) state = JSON.parse(JSON.stringify(defaults));
+  if (!Array.isArray(state.onetimes)) state.onetimes = [];
+  state.grants.forEach(function(g){ if (g.type !== 'special') g.type = 'regular'; });
+
+  var $ = function(id){ return document.getElementById(id); };
+  ['startYear','base','hike','years','bonus'].forEach(function(f){
+    $(f).value = state[f];
+    $(f).addEventListener('input', function(){ state[f] = this.value; update(); });
+  });
+  if (state.baseMode !== 'manual') state.baseMode = 'hike';
+  if (!state.manual || typeof state.manual !== 'object') state.manual = {};
+  ['startYear','years'].forEach(function(f){
+    $(f).addEventListener('input', function(){ if (state.baseMode === 'manual'){ renderManual(); update(); } });
+  });
+  document.querySelectorAll('[data-mode]').forEach(function(b){
+    b.addEventListener('click', function(){
+      state.baseMode = b.getAttribute('data-mode');
+      applyMode(); renderManual(); update();
+    });
+  });
+  function applyMode(){
+    var m = state.baseMode === 'manual';
+    $('hikeMode').hidden = m; $('manualMode').hidden = !m;
+    document.querySelectorAll('[data-mode]').forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === state.baseMode)); });
+  }
+  function range(){
+    return { sy: Math.round(num(state.startYear)) || thisYear, n: Math.min(10, Math.max(1, Math.round(num(state.years)) || 4)) };
+  }
+  function hikeRows(sy, n){
+    var b0 = num(state.base), h = num(state.hike)/100, bp = num(state.bonus)/100, out = [];
+    for (var i=0;i<n;i++){ var b = b0*Math.pow(1+h, i); out.push({base:b, bonus:b*bp}); }
+    return out;
+  }
+  function r2(x){ return Math.round(x*100)/100; }
+  function blank(v){ return v === '' || v == null; }
+  function baseRows(sy, n){
+    if (state.baseMode !== 'manual') return hikeRows(sy, n);
+    var out = [], pb = 0, pbo = 0;
+    for (var i=0;i<n;i++){
+      var m = state.manual[sy+i] || {};
+      var b = blank(m.base) ? pb : num(m.base), bo = blank(m.bonus) ? pbo : num(m.bonus);
+      out.push({base:b, bonus:bo}); pb = b; pbo = bo;
+    }
+    return out;
+  }
+  function renderManual(){
+    if (state.baseMode !== 'manual') return;
+    var rg = range(), auto = hikeRows(rg.sy, rg.n), body = $('manualBody');
+    $('autoBasis').textContent = 'a ' + fmt(num(state.base)) + ' base in ' + rg.sy + ', growing ' + num(state.hike) + '% a year' + (num(state.bonus) ? ', with a ' + num(state.bonus) + '% bonus' : '');
+    body.innerHTML = '';
+    for (var i=0;i<rg.n;i++){
+      var y = rg.sy + i;
+      if (!state.manual[y]) state.manual[y] = {base: r2(auto[i].base), bonus: r2(auto[i].bonus)};
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td><button class="mini" type="button" data-reset aria-label="Reset ' + y + ' to the calculated value" title="Reset ' + y + ' to the calculated value">−</button>' + y + '</td>' +
+        '<td><div class="unit"><input data-f="base" type="number" inputmode="decimal" step="0.01" min="0" aria-label="Base in ' + y + '"><span>L</span></div></td>' +
+        '<td data-hike="' + i + '"></td>' +
+        '<td><div class="unit"><input data-f="bonus" type="number" inputmode="decimal" step="0.01" min="0" aria-label="Yearly bonus in ' + y + '"><span>L</span></div></td>' +
+        '<td data-bhike="' + i + '"></td>';
+      (function(entry, a){
+        var ins = tr.querySelectorAll('input[data-f]');
+        ins.forEach(function(inp){
+          var f = inp.getAttribute('data-f');
+          inp.value = blank(entry[f]) ? '' : entry[f];
+          inp.addEventListener('input', function(){ entry[f] = this.value; update(); });
+        });
+        tr.querySelector('[data-reset]').addEventListener('click', function(){
+          entry.base = r2(a.base); entry.bonus = r2(a.bonus);
+          ins.forEach(function(inp){ inp.value = entry[inp.getAttribute('data-f')]; });
+          update();
+        });
+      })(state.manual[y], auto[i]);
+      body.appendChild(tr);
+    }
+  }
+  function pctHtml(d){ return '<span class="' + (d >= 0 ? 'up' : 'down') + '">' + (d >= 0 ? '+' : '') + d.toFixed(1) + '%</span>'; }
+  var dash = '<span style="color:var(--muted)">–</span>';
+  function showManualHikes(br){
+    br.forEach(function(x, i){
+      var hc = document.querySelector('[data-hike="' + i + '"]'), bc = document.querySelector('[data-bhike="' + i + '"]');
+      var p = i ? br[i-1] : null;
+      if (hc) hc.innerHTML = p && p.base > 0 ? pctHtml((x.base/p.base - 1)*100) : dash;
+      if (bc) bc.innerHTML = p && p.bonus > 0 ? pctHtml((x.bonus/p.bonus - 1)*100) : dash;
+    });
+    var n = br.length, parts = [];
+    if (n > 1){
+      var f = br[0], l = br[n-1];
+      if (f.base > 0 && l.base > 0) parts.push('base ' + ((Math.pow(l.base/f.base, 1/(n-1)) - 1)*100).toFixed(1) + '%');
+      if (f.bonus > 0 && l.bonus > 0) parts.push('bonus ' + ((Math.pow(l.bonus/f.bonus, 1/(n-1)) - 1)*100).toFixed(1) + '%');
+    }
+    $('manualSummary').textContent = parts.length ? 'Average hike a year: ' + parts.join(', ') + '.' : '';
+  }
+
+  function bindInputs(node, obj){
+    node.querySelectorAll('input[data-k]').forEach(function(inp){
+      var k = inp.getAttribute('data-k');
+      inp.value = obj[k] != null ? obj[k] : '';
+      inp.addEventListener('input', function(){ obj[k] = this.value; update(); });
+    });
+  }
+
+  var grantsEl = $('grants'), onetimesEl = $('onetimes');
+  function renderGrants(){
+    grantsEl.innerHTML = '';
+    state.grants.forEach(function(g, i){
+      var node = $('grantTpl').content.firstElementChild.cloneNode(true);
+      node.classList.add(g.type);
+      bindInputs(node, g);
+      node.querySelectorAll('.seg button').forEach(function(b){
+        var t = b.getAttribute('data-type');
+        b.setAttribute('aria-pressed', String(t === g.type));
+        b.addEventListener('click', function(){
+          if (g.type === t) return;
+          g.type = t;
+          g.split = t === 'special' ? '50, 50' : '25, 25, 25, 25';
+          renderGrants(); update();
+        });
+      });
+      var pr = node.querySelector('[data-presets]');
+      PRESETS[g.type].forEach(function(p){
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'chip'; b.textContent = p[1];
+        b.addEventListener('click', function(){
+          g.split = p[0].split(',').join(', ');
+          node.querySelector('input[data-k="split"]').value = g.split;
+          update();
+        });
+        pr.appendChild(b);
+      });
+      node.querySelector('[data-act="remove"]').addEventListener('click', function(){
+        state.grants.splice(i,1); renderGrants(); update();
+      });
+      grantsEl.appendChild(node);
+    });
+    if (!state.grants.length) grantsEl.innerHTML = '<p class="empty">No stock grants yet. Add one to include stock in your package.</p>';
+  }
+  function renderOnetimes(){
+    onetimesEl.innerHTML = '';
+    state.onetimes.forEach(function(o, i){
+      var node = $('otTpl').content.firstElementChild.cloneNode(true);
+      bindInputs(node, o);
+      node.querySelector('[data-act="remove"]').addEventListener('click', function(){
+        state.onetimes.splice(i,1); renderOnetimes(); update();
+      });
+      onetimesEl.appendChild(node);
+    });
+    if (!state.onetimes.length) onetimesEl.innerHTML = '<p class="empty">No one-time bonuses. Add a joining or retention bonus if you have one.</p>';
+  }
+  function focusLast(el){
+    var inputs = el.querySelectorAll('input[data-k="name"]');
+    if (inputs.length) inputs[inputs.length-1].focus();
+  }
+  function addGrant(type){
+    var sy = Math.round(num(state.startYear)) || thisYear;
+    var count = state.grants.filter(function(g){ return g.type === type; }).length + 1;
+    state.grants.push(type === 'special'
+      ? {type:'special', name:'Special grant ' + count, value:3, start:sy, split:'50, 50'}
+      : {type:'regular', name:'Grant ' + count, value:10, start:sy, split:'25, 25, 25, 25'});
+    renderGrants(); update(); focusLast(grantsEl);
+  }
+  $('addRegular').addEventListener('click', function(){ addGrant('regular'); });
+  $('addSpecial').addEventListener('click', function(){ addGrant('special'); });
+  $('addOnetime').addEventListener('click', function(){
+    var sy = Math.round(num(state.startYear)) || thisYear;
+    state.onetimes.push({name:'Bonus ' + (state.onetimes.length + 1), amount:2, year:sy});
+    renderOnetimes(); update(); focusLast(onetimesEl);
+  });
+
+  function num(v){ var n = parseFloat(v); return isFinite(n) ? n : 0; }
+  function parseSplit(s){
+    return String(s || '').split(/[,\/\s]+/).filter(Boolean).map(parseFloat).filter(function(n){ return isFinite(n); });
+  }
+  function fmt(l){
+    if (Math.abs(l) >= 100) return '₹' + (l/100).toLocaleString('en-IN',{maximumFractionDigits:2,minimumFractionDigits:2}) + ' Cr';
+    return '₹' + l.toLocaleString('en-IN',{maximumFractionDigits:2,minimumFractionDigits:2}) + ' L';
+  }
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+  function update(){
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+    var sy = Math.round(num(state.startYear)) || thisYear;
+    var n = Math.min(10, Math.max(1, Math.round(num(state.years)) || 4));
+    var br = baseRows(sy, n), rows = [];
+    br.forEach(function(x, i){ rows.push({year: sy+i, base: x.base, bonus: x.bonus, regular: 0, special: 0, onetime: 0, parts: []}); });
+    if (state.baseMode === 'manual') showManualHikes(br);
+    var infos = grantsEl.querySelectorAll('[data-k="splitInfo"]');
+    state.grants.forEach(function(g, gi){
+      var tokens = String(g.split || '').split(/[,\/\s;]+/).filter(Boolean);
+      var bad = tokens.filter(function(t){ return !/^\d+(\.\d+)?%?$/.test(t); });
+      var pcts = bad.length || tokens.length > 10 ? [] : tokens.map(function(t){ return parseFloat(t); });
+      var sum = pcts.reduce(function(a,c){return a+c;},0);
+      var val = num(g.value), st = Math.round(num(g.start)) || sy;
+      var info = infos[gi];
+      if (info){
+        if (bad.length){ info.className='warn'; info.textContent='“' + bad[0] + '” isn’t a valid percentage. Use positive numbers like 25 or 12.5, separated by commas. This grant isn’t counted until it’s fixed.'; }
+        else if (tokens.length > 10){ info.className='warn'; info.textContent='That’s ' + tokens.length + ' years. Use at most 10. This grant isn’t counted until it’s fixed.'; }
+        else if (!pcts.length){ info.className='warn'; info.textContent='Enter the % that vests each year, like 25, 25, 25, 25.'; }
+        else if (Math.abs(sum-100) > 0.05){ info.className='warn'; info.textContent='These add up to ' + (+sum.toFixed(2)) + '%, not 100%. It’s counted as typed, so ' + (sum < 100 ? 'part of the grant is missing.' : 'more than the grant is being counted.'); }
+        else { info.className='hint'; info.textContent = 'Vests ' + pcts.map(function(p,k){ return (st+k) + ': ' + fmt(val*p/100); }).join(', '); }
+      }
+      pcts.forEach(function(p,k){
+        var idx = st + k - sy;
+        if (idx >= 0 && idx < n){
+          var amt = val*p/100;
+          rows[idx][g.type] += amt;
+          rows[idx].parts.push({name: g.name || 'Grant', amt: amt, type: g.type});
+        }
+      });
+    });
+    var otInfos = onetimesEl.querySelectorAll('[data-k="otInfo"]');
+    state.onetimes.forEach(function(o, oi){
+      var y = Math.round(num(o.year)) || sy, idx = y - sy, amt = num(o.amount);
+      var info = otInfos[oi];
+      if (idx >= 0 && idx < n){
+        rows[idx].onetime += amt;
+        rows[idx].parts.push({name: o.name || 'One-time bonus', amt: amt, type: 'onetime'});
+        if (info){ info.className='hint'; info.textContent='Counted in ' + y + '.'; }
+      } else if (info){ info.className='warn'; info.textContent = y + ' is outside the years shown, so this isn’t counted.'; }
+    });
+
+    var grand = 0, rec = 0, tb = '', prev = null;
+    var colOf = {regular:5, special:6, onetime:7};
+    rows.forEach(function(r, ri){
+      var bh = ri && rows[ri-1].base > 0 ? pctHtml((r.base/rows[ri-1].base - 1)*100) : dash;
+      r.total = r.base + r.bonus + r.regular + r.special + r.onetime;
+      grand += r.total; rec += r.base + r.bonus + r.regular;
+      var yoy;
+      if (prev !== null && prev > 0){
+        var d = (r.total/prev - 1)*100;
+        yoy = '<span class="' + (d >= 0 ? 'up' : 'down') + '">' + (d >= 0 ? '+' : '') + d.toFixed(1) + '%</span>';
+      } else yoy = '<span style="color:var(--muted)">–</span>';
+      tb += '<tr><td>' + r.year + '</td><td>' + fmt(r.base) + '</td><td>' + bh + '</td><td>' + fmt(r.bonus) + '</td><td>' + fmt(r.regular) + '</td><td>' + fmt(r.special) + '</td><td>' + fmt(r.onetime) + '</td><td class="total">' + fmt(r.total) + '</td><td>' + yoy + '</td></tr>';
+      if (r.parts.length > 1){
+        r.parts.forEach(function(p){
+          var cells = '';
+          for (var c=1;c<=9;c++){
+            if (c === colOf[p.type] - 1) cells += '<td>' + esc(p.name) + '</td>';
+            else if (c === colOf[p.type]) cells += '<td>' + fmt(p.amt) + '</td>';
+            else cells += '<td></td>';
+          }
+          tb += '<tr class="detail">' + cells + '</tr>';
+        });
+      }
+      prev = r.total;
+    });
+    $('tbody').innerHTML = tb;
+    function tot(k){ return rows.reduce(function(a,r){ return a + r[k]; }, 0); }
+    $('tfoot').innerHTML = '<tr><td>Total</td><td>' + fmt(tot('base')) + '</td><td></td><td>' + fmt(tot('bonus')) + '</td><td>' + fmt(tot('regular')) + '</td><td>' + fmt(tot('special')) + '</td><td>' + fmt(tot('onetime')) + '</td><td>' + fmt(grand) + '</td><td></td></tr>';
+    $('grand').textContent = fmt(grand);
+    $('grandSub').textContent = 'over ' + n + (n === 1 ? ' year' : ' years') + ', ' + sy + '–' + (sy+n-1);
+    $('avg').textContent = fmt(grand/n);
+    $('avgRec').textContent = fmt(rec/n);
+    drawChart(rows);
+  }
+
+  function drawChart(rows){
+    var W = 960, H = 340, padT = 30, padB = 58, padX = 10;
+    var max = Math.max.apply(null, rows.map(function(r){return r.total;}).concat([1]));
+    var slot = (W - padX*2) / rows.length, bw = Math.min(90, slot*0.55), ch = H - padT - padB;
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Stacked bar chart of yearly package by base, regular stock, special grants and one-time bonuses">';
+    s += '<line x1="0" x2="' + W + '" y1="' + (H-padB) + '" y2="' + (H-padB) + '" stroke="var(--line)"/>';
+    rows.forEach(function(r,i){
+      var x = padX + slot*i + (slot-bw)/2, y = H - padB;
+      [['base', r.base + r.bonus, 'Base + yearly bonus'], ['stock', r.regular, 'Regular stock'], ['special', r.special, 'Special grants'], ['onetime', r.onetime, 'One-time bonus']].forEach(function(seg){
+        var h = seg[1]/max*ch;
+        if (h <= 0) return;
+        y -= h;
+        s += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + h + '" rx="2" fill="var(--' + seg[0] + ')"><title>' + seg[2] + ' ' + fmt(seg[1]) + '</title></rect>';
+      });
+      s += '<text class="total" x="' + (x+bw/2) + '" y="' + (y-8) + '" text-anchor="middle">' + fmt(r.total) + '</text>';
+      s += '<text x="' + (x+bw/2) + '" y="' + (H-padB+22) + '" text-anchor="middle">' + r.year + '</text>';
+      if (i && rows[i-1].total > 0){
+        var d = (r.total/rows[i-1].total - 1)*100;
+        s += '<text class="yoy ' + (d >= 0 ? 'up' : 'down') + '" x="' + (x+bw/2) + '" y="' + (H-padB+44) + '" text-anchor="middle">' + (d >= 0 ? '+' : '') + d.toFixed(1) + '%</text>';
+      }
+    });
+    $('chart').innerHTML = s + '</svg>';
+  }
+
+  var blankState = function(){ return {startYear: thisYear, base: 0, hike: 0, years: 4, bonus: 0, baseMode: 'hike', manual: {}, grants: [], onetimes: []}; };
+  function showConfirm(open){
+    $('resetConfirm').hidden = !open;
+    $('resetBtn').setAttribute('aria-expanded', String(open));
+    if (open){ $('resetStatus').textContent = ''; $('resetCancel').focus(); }
+  }
+  function applyReset(next, msg){
+    state = next;
+    ['startYear','base','hike','years','bonus'].forEach(function(f){ $(f).value = state[f]; });
+    renderGrants(); renderOnetimes(); applyMode(); renderManual(); update();
+    showConfirm(false);
+    $('resetBtn').focus();
+    $('resetStatus').textContent = msg;
+  }
+  $('resetBtn').addEventListener('click', function(){ showConfirm($('resetConfirm').hidden); });
+  $('resetCancel').addEventListener('click', function(){ showConfirm(false); $('resetBtn').focus(); });
+  $('resetOriginal').addEventListener('click', function(){ applyReset(JSON.parse(JSON.stringify(defaults)), 'Sample numbers restored.'); });
+  $('resetBlank').addEventListener('click', function(){ applyReset(blankState(), 'Everything cleared.'); });
+  $('resetConfirm').addEventListener('keydown', function(e){ if (e.key === 'Escape'){ showConfirm(false); $('resetBtn').focus(); } });
+
+  renderGrants();
+  renderOnetimes();
+  applyMode();
+  renderManual();
+  update();
+})();
+</script>
+</body>
+</html>
