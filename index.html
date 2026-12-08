@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Package calculator</title>
-<meta name="claude:search" content="A salary package calculator that projects total yearly pay from base salary, annual hike, yearly bonus, stock grants, short-vesting special grants and one-time bonuses. Each grant has its own year, value and vesting split such as 25/25/25/25, 40/30/20/10 or 50/50. See a year-by-year table and stacked bar chart in lakh and crore. Also known as a CTC calculator, RSU vesting calculator or total compensation projector.">
+<meta name="claude:search" content="A salary package calculator that projects total yearly pay from base salary, annual hike, yearly bonus, stock grants, short-vesting special grants and one-time bonuses. Each grant has its own year, value and vesting split such as 25/25/25/25, 40/30/20/10 or 50/50. See a year-by-year table and stacked bar chart in lakh and crore, or in thousands and millions, with a choice of 10 currencies including rupee, dollar, euro, pound and yen. Also known as a CTC calculator, RSU vesting calculator or total compensation projector.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
@@ -45,7 +45,9 @@ header p{color:var(--muted);margin:8px 0 0}
 .panel > .row, #hikeMode, #manualMode{max-width:760px}
 .inputs .panel + .panel{margin-top:0}
 .inputs-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
-.inputs-head .actions{display:flex;align-items:center;gap:12px}
+.cur-pick{display:flex;align-items:center;gap:8px;margin:0;font-size:14px}
+.cur-pick select{width:auto;padding:7px 8px}
+.inputs-head .actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .reset{border:1px solid var(--line);background:transparent;color:var(--warn);border-radius:8px;padding:8px 14px;font-weight:600}
 .reset:hover{border-color:var(--warn)}
 .confirm{border:1px solid var(--warn);border-radius:12px;padding:16px;background:var(--surface)}
@@ -150,6 +152,7 @@ table.entry .unit input{padding-right:26px}
         <h2 class="inputs-title" style="margin:0">Your numbers</h2>
         <div class="actions">
           <span id="resetStatus" class="hint" style="margin:0" aria-live="polite"></span>
+          <label class="cur-pick" for="currency">Currency <select id="currency"></select></label>
           <button class="reset" id="resetBtn" type="button" aria-expanded="false" aria-controls="resetConfirm">Reset all data</button>
         </div>
       </div>
@@ -262,7 +265,7 @@ table.entry .unit input{padding-right:26px}
       <p class="note">“Per year without one-offs” leaves out special grants and one-time bonuses, so you can see the pay you can count on every year.</p>
       <details>
         <summary>How this is worked out</summary>
-        <p>With “Grow by hike %”, base grows by the hike % every year from the start year, and the yearly bonus is a % of that year’s base. With “Enter each year”, you type each year’s base and bonus and the hike % is worked out from them.</p><p> Each grant’s value is split across years by its vesting percentages, starting in the year you choose. One-time bonuses count only in the year they’re paid. Only amounts that fall inside the years shown are counted. Everything is pre-tax, in lakh (L) and crore (Cr).</p>
+        <p>With “Grow by hike %”, base grows by the hike % every year from the start year, and the yearly bonus is a % of that year’s base. With “Enter each year”, you type each year’s base and bonus and the hike % is worked out from them.</p><p> Each grant’s value is split across years by its vesting percentages, starting in the year you choose. One-time bonuses count only in the year they’re paid. Only amounts that fall inside the years shown are counted. Everything is pre-tax, <span id="unitNote">in lakh (L) and crore (Cr)</span>. Enter amounts in the same units. Changing currency only changes the symbol and units, so 20 means ₹20 L in rupees and $20K in dollars. Nothing is converted at an exchange rate.</p>
       </details>
     </section>
   </div>
@@ -520,9 +523,32 @@ table.entry .unit input{padding-right:26px}
   function parseSplit(s){
     return String(s || '').split(/[,\/\s]+/).filter(Boolean).map(parseFloat).filter(function(n){ return isFinite(n); });
   }
-  function fmt(l){
-    if (Math.abs(l) >= 100) return '₹' + (l/100).toLocaleString('en-IN',{maximumFractionDigits:2,minimumFractionDigits:2}) + ' Cr';
-    return '₹' + l.toLocaleString('en-IN',{maximumFractionDigits:2,minimumFractionDigits:2}) + ' L';
+  var CURRENCIES = {
+    INR:{sym:'₹', name:'Indian rupee', unit:'L'},
+    USD:{sym:'$', name:'US dollar', unit:'K'},
+    EUR:{sym:'€', name:'Euro', unit:'K'},
+    GBP:{sym:'£', name:'British pound', unit:'K'},
+    JPY:{sym:'¥', name:'Japanese yen', unit:'K'},
+    CNY:{sym:'CN¥', name:'Chinese yuan', unit:'K'},
+    CAD:{sym:'CA$', name:'Canadian dollar', unit:'K'},
+    AUD:{sym:'A$', name:'Australian dollar', unit:'K'},
+    CHF:{sym:'CHF ', name:'Swiss franc', unit:'K'},
+    SGD:{sym:'S$', name:'Singapore dollar', unit:'K'}
+  };
+  function cur(){ return CURRENCIES[state.currency] || CURRENCIES.INR; }
+  function fmt(v){
+    var c = cur(), o = {maximumFractionDigits:2, minimumFractionDigits:2};
+    if (c.unit === 'L'){
+      if (Math.abs(v) >= 100) return c.sym + (v/100).toLocaleString('en-IN', o) + ' Cr';
+      return c.sym + v.toLocaleString('en-IN', o) + ' L';
+    }
+    if (Math.abs(v) >= 1000) return c.sym + (v/1000).toLocaleString('en-US', o) + 'M';
+    return c.sym + v.toLocaleString('en-US', {maximumFractionDigits:1, minimumFractionDigits:1}) + 'K';
+  }
+  function setUnits(){
+    var u = cur().unit;
+    document.querySelectorAll('.unit span').forEach(function(s){ if (s.textContent === 'L' || s.textContent === 'K') s.textContent = u; });
+    $('unitNote').textContent = u === 'L' ? 'in lakh (L) and crore (Cr)' : 'in thousands (K) and millions (M)';
   }
   function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
@@ -600,6 +626,7 @@ table.entry .unit input{padding-right:26px}
     $('grandSub').textContent = 'over ' + n + (n === 1 ? ' year' : ' years') + ', ' + sy + '–' + (sy+n-1);
     $('avg').textContent = fmt(grand/n);
     $('avgRec').textContent = fmt(rec/n);
+    setUnits();
     drawChart(rows);
   }
 
@@ -634,6 +661,7 @@ table.entry .unit input{padding-right:26px}
     if (open){ $('resetStatus').textContent = ''; $('resetCancel').focus(); }
   }
   function applyReset(next, msg){
+    next.currency = state.currency;
     state = next;
     ['startYear','base','hike','years','bonus'].forEach(function(f){ $(f).value = state[f]; });
     renderGrants(); renderOnetimes(); applyMode(); renderManual(); update();
@@ -646,6 +674,19 @@ table.entry .unit input{padding-right:26px}
   $('resetOriginal').addEventListener('click', function(){ applyReset(JSON.parse(JSON.stringify(defaults)), 'Sample numbers restored.'); });
   $('resetBlank').addEventListener('click', function(){ applyReset(blankState(), 'Everything cleared.'); });
   $('resetConfirm').addEventListener('keydown', function(e){ if (e.key === 'Escape'){ showConfirm(false); $('resetBtn').focus(); } });
+  var sel = $('currency');
+  Object.keys(CURRENCIES).forEach(function(k){
+    var o = document.createElement('option');
+    o.value = k; o.textContent = k + ' ' + CURRENCIES[k].sym.trim(); o.title = CURRENCIES[k].name;
+    sel.appendChild(o);
+  });
+  if (!CURRENCIES[state.currency]) state.currency = 'INR';
+  sel.value = state.currency;
+  sel.addEventListener('change', function(){
+    state.currency = sel.value;
+    update();
+    $('resetStatus').textContent = 'Showing ' + CURRENCIES[sel.value].name + '. Your numbers stay the same, only the symbol and units change.';
+  });
 
   renderGrants();
   renderOnetimes();
