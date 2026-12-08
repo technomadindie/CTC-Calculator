@@ -37,7 +37,19 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 h1,h2,h3{font-family:"Bricolage Grotesque",Figtree,system-ui,sans-serif;font-weight:700;margin:0;letter-spacing:-0.01em}
 .wrap{max-width:1220px;margin:0 auto;padding:28px 20px 56px}
-header{margin-bottom:24px;max-width:62ch}
+header.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:16px 24px;margin-bottom:24px}
+.top-text{max-width:62ch;flex:1 1 420px}
+.cur-box{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+@media (max-width:700px){.cur-box{align-items:flex-start}}
+.cur-lbl{font-size:13.5px;font-weight:600;color:var(--muted)}
+.cur-quick{display:flex;gap:4px;flex-wrap:wrap;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:4px}
+.cq{border:0;background:transparent;color:var(--ink);border-radius:7px;padding:6px 11px;font-weight:600;font-size:14px}
+.cq:hover{background:var(--bg)}
+.cq[aria-pressed="true"]{background:var(--base);color:var(--surface)}
+.cur-quick select{width:auto;border:0;border-left:1px solid var(--line);border-radius:0 7px 7px 0;background:transparent;padding:6px 8px;font-size:14px}
+.cur-quick select.on{background:var(--base);color:var(--surface);font-weight:600}
+.cur-quick select option{color:var(--ink);background:var(--surface);font-weight:400}
+.cur-note{font-size:12.5px;color:var(--muted)}
 header h1{font-size:clamp(28px,4vw,40px);line-height:1.1}
 header p{color:var(--muted);margin:8px 0 0}
 .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
@@ -141,9 +153,21 @@ table.entry .unit input{padding-right:26px}
 </head>
 <body>
 <div class="wrap">
-  <header>
+  <header class="top">
+    <div class="top-text">
     <h1>What’s my package over the next few years?</h1>
     <p>Enter your base, hike, stock grants and any one-time bonuses. Stock is counted at grant value, so the numbers assume the share price stays flat.</p>
+    </div>
+    <div class="cur-box" role="group" aria-labelledby="curLbl">
+      <span id="curLbl" class="cur-lbl">Currency</span>
+      <div class="cur-quick">
+        <button type="button" class="cq" data-cur="INR">₹ Rupee</button>
+        <button type="button" class="cq" data-cur="USD">$ Dollar</button>
+        <button type="button" class="cq" data-cur="EUR">€ Euro</button>
+        <select id="currency" aria-label="Other currencies"></select>
+      </div>
+      <span class="cur-note">Changes the symbol and units, not your numbers.</span>
+    </div>
   </header>
 
   <div class="grid">
@@ -152,7 +176,6 @@ table.entry .unit input{padding-right:26px}
         <h2 class="inputs-title" style="margin:0">Your numbers</h2>
         <div class="actions">
           <span id="resetStatus" class="hint" style="margin:0" aria-live="polite"></span>
-          <label class="cur-pick" for="currency">Currency <select id="currency"></select></label>
           <button class="reset" id="resetBtn" type="button" aria-expanded="false" aria-controls="resetConfirm">Reset all data</button>
         </div>
       </div>
@@ -329,26 +352,26 @@ table.entry .unit input{padding-right:26px}
 
 <script>
 (function(){
-  var KEY = 'pkgcalc-public-v1';
+  var KEY = 'pkgcalc-public-v3';
   var thisYear = new Date().getFullYear();
   var PRESETS = {
     regular: [['25,25,25,25','25 / 25 / 25 / 25'],['40,30,20,10','40 / 30 / 20 / 10'],['10,20,30,40','10 / 20 / 30 / 40'],['5,15,40,40','5 / 15 / 40 / 40'],['33.33,33.33,33.34','3 years equal']],
     special: [['100','1 year'],['50,50','2 years equal'],['60,40','60 / 40'],['33.33,33.33,33.34','3 years equal']]
   };
   var defaults = {
-    startYear: thisYear, base: 20, hike: 10, years: 4, bonus: 0,
+    startYear: thisYear, base: 4, hike: 10, years: 4, bonus: 0,
     baseMode: 'hike',
     manual: {},
     grants: [
-      {type:'regular', name:'Joining grant', value:16, start:thisYear, split:'25, 25, 25, 25'},
-      {type:'regular', name:'Yearly refresh', value:8, start:thisYear + 1, split:'25, 25, 25, 25'},
-      {type:'special', name:'Special grant', value:3, start:thisYear + 1, split:'50, 50'}
+      {type:'regular', name:'Joining grant', value:2, start:thisYear, split:'25, 25, 25, 25'},
+      {type:'regular', name:'Yearly refresh', value:2, start:thisYear + 1, split:'25, 25, 25, 25'},
+      {type:'special', name:'Special grant', value:2, start:thisYear + 1, split:'50, 50'}
     ],
     onetimes: [
       {name:'Joining bonus', amount:2, year:thisYear}
     ]
   };
-  try { ['pkgcalc-v1','pkgcalc-v2','pkgcalc-v3'].forEach(function(k){ localStorage.removeItem(k); }); } catch(e){}
+  try { ['pkgcalc-v1','pkgcalc-v2','pkgcalc-v3','pkgcalc-public-v1','pkgcalc-public-v2'].forEach(function(k){ localStorage.removeItem(k); }); } catch(e){}
   var state;
   try { var raw = localStorage.getItem(KEY); state = raw ? JSON.parse(raw) : null; } catch(e){ state = null; }
   if (!state || !Array.isArray(state.grants)) state = JSON.parse(JSON.stringify(defaults));
@@ -675,18 +698,28 @@ table.entry .unit input{padding-right:26px}
   $('resetBlank').addEventListener('click', function(){ applyReset(blankState(), 'Everything cleared.'); });
   $('resetConfirm').addEventListener('keydown', function(e){ if (e.key === 'Escape'){ showConfirm(false); $('resetBtn').focus(); } });
   var sel = $('currency');
+  var QUICK = ['INR','USD','EUR'];
+  var ph = document.createElement('option');
+  ph.value = ''; ph.textContent = 'Other'; ph.disabled = true;
+  sel.appendChild(ph);
   Object.keys(CURRENCIES).forEach(function(k){
+    if (QUICK.indexOf(k) >= 0) return;
     var o = document.createElement('option');
-    o.value = k; o.textContent = k + ' ' + CURRENCIES[k].sym.trim(); o.title = CURRENCIES[k].name;
+    o.value = k; o.textContent = CURRENCIES[k].sym.trim() + ' ' + CURRENCIES[k].name;
     sel.appendChild(o);
   });
   if (!CURRENCIES[state.currency]) state.currency = 'INR';
   sel.value = state.currency;
-  sel.addEventListener('change', function(){
-    state.currency = sel.value;
-    update();
-    $('resetStatus').textContent = 'Showing ' + CURRENCIES[sel.value].name + '. Your numbers stay the same, only the symbol and units change.';
-  });
+  function syncCur(){
+    var quick = QUICK.indexOf(state.currency) >= 0;
+    if (quick) sel.selectedIndex = 0; else sel.value = state.currency;
+    sel.classList.toggle('on', !quick);
+    document.querySelectorAll('[data-cur]').forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-cur') === state.currency)); });
+  }
+  function setCurrency(c){ state.currency = c; syncCur(); update(); }
+  sel.addEventListener('change', function(){ setCurrency(sel.value); });
+  document.querySelectorAll('[data-cur]').forEach(function(b){ b.addEventListener('click', function(){ setCurrency(b.getAttribute('data-cur')); }); });
+  syncCur();
 
   renderGrants();
   renderOnetimes();
